@@ -2,6 +2,8 @@ pub mod abi;
 pub mod errors;
 pub mod target;
 
+use std::str::FromStr;
+
 use crate::{
     codegen::llvm::{errors::CodegenError, target::Target},
     parse::ast::{AssignOp, BinOp, FieldAccess, Lit, UnOp},
@@ -30,6 +32,7 @@ use inkwell::{
     values::{BasicMetadataValueEnum, BasicValueEnum, FunctionValue, PointerValue, ValueKind},
 };
 use nohash_hasher::BuildNoHashHasher;
+use target_lexicon::{Architecture, Triple};
 use thin_vec::ThinVec;
 
 pub type CodegenResult<T> = Result<T, CodegenError>;
@@ -772,7 +775,11 @@ impl<'llvm, 'a> CodeGenerator<'llvm, 'a> {
 
                 value.into_struct_value().into()
             }
-            _ => unreachable!(),
+            (BasicValueEnum::IntValue(value), BasicTypeEnum::PointerType(to_ty)) => self
+                .builder
+                .build_int_to_ptr(value, to_ty, "int_to_ptr")?
+                .into(),
+            _ => unreachable!("bug: Casting value {:?} to type {:?} is not supported, but not handled by tychecker", value, to_ty_lowered),
         })
     }
 
